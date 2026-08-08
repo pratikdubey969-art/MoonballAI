@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal AI Chat</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Marked.js for Markdown Parsing -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0f6ff',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    /* Rendered Markdown Styling */
+    .prose p { margin-bottom: 0.75rem; line-height: 1.625; }
+    .prose p:last-child { margin-bottom: 0; }
+    .prose pre { background: #0f172a; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin: 0.75rem 0; border: 1px solid #1e293b; }
+    .prose code { background: #1e293b; padding: 0.2rem 0.4rem; border-radius: 0.25rem; font-size: 0.875em; font-family: monospace; }
+    .prose pre code { background: transparent; padding: 0; }
+    .prose ul { list-style-type: disc; padding-left: 1.25rem; margin-bottom: 0.75rem; }
+    .prose ol { list-style-type: decimal; padding-left: 1.25rem; margin-bottom: 0.75rem; }
+  </style>
+</head>
+<body class="h-full flex overflow-hidden font-sans antialiased">
+
+  <!-- APP CONTAINER -->
+  <div class="flex w-full h-full relative">
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="w-72 bg-slate-900 border-r border-slate-800 flex flex-col justify-between transition-all duration-300 z-20 absolute md:relative inset-y-0 left-0 -translate-x-full md:translate-x-0">
+      <!-- Top Action Area -->
+      <div class="p-3 flex flex-col gap-3">
+        <div class="flex items-center justify-between px-2 py-1">
+          <div class="flex items-center gap-2 font-semibold text-slate-200">
+            <i data-lucide="sparkles" class="w-5 h-5 text-brand-500"></i>
+            <span>Universal AI</span>
+          </div>
+          <button id="closeSidebarBtn" class="md:hidden text-slate-400 hover:text-slate-200 p-1">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <button id="newChatBtn" class="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-slate-700 bg-slate-800/50 hover:bg-slate-800 text-slate-200 transition-colors w-full text-sm font-medium">
+          <i data-lucide="plus" class="w-4 h-4 text-brand-500"></i>
+          <span>New Chat</span>
+        </button>
+      </div>
+
+      <!-- Chat History List -->
+      <div class="flex-1 overflow-y-auto px-3 py-2 space-y-1" id="chatHistoryList">
+        <!-- Dynamic History Items Render Here -->
+      </div>
+
+      <!-- Sidebar Footer / Settings Button -->
+      <div class="p-3 border-t border-slate-800">
+        <button id="openSettingsBtn" class="flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors w-full text-sm font-medium">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span>Settings</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CHAT CONTAINER -->
+    <main class="flex-1 flex flex-col h-full w-full bg-slate-950 relative overflow-hidden">
+      
+      <!-- Top Navigation Bar -->
+      <header class="h-14 border-b border-slate-800/60 bg-slate-950/80 backdrop-blur flex items-center justify-between px-4 z-10">
+        <div class="flex items-center gap-3">
+          <button id="toggleSidebarBtn" class="p-2 text-slate-400 hover:text-slate-200 hover:bg-slate-900 rounded-lg transition-colors">
+            <i data-lucide="panel-left" class="w-5 h-5"></i>
+          </button>
+          <div class="flex items-center gap-2">
+            <span id="currentModelBadge" class="text-xs px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300 font-mono">
+              moonshot-v1-8k
+            </span>
+          </div>
+        </div>
+
+        <button id="clearChatBtn" class="p-2 text-slate-400 hover:text-red-400 hover:bg-slate-900 rounded-lg transition-colors" title="Clear Current Chat">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </button>
+      </header>
+
+      <!-- Message Thread Container -->
+      <div id="messageThread" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-6 max-w-4xl mx-auto w-full">
+        <!-- Welcome Screen (Default empty state) -->
+        <div id="welcomeScreen" class="h-full flex flex-col items-center justify-center text-center p-6 my-auto">
+          <div class="w-16 h-16 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center mb-4">
+            <i data-lucide="bot" class="w-8 h-8 text-brand-500"></i>
+          </div>
+          <h1 class="text-2xl md:text-3xl font-bold text-slate-100 mb-2">How can I help you today?</h1>
+          <p class="text-slate-400 max-w-md text-sm">
+            Enter your MoonballAI/Moonshot API credentials in Settings to get started with custom models.
+          </p>
+        </div>
+      </div>
+
+      <!-- Input Bar Container -->
+      <div class="p-4 bg-slate-950 border-t border-slate-800/40">
+        <div class="max-w-4xl mx-auto relative">
+          <form id="chatForm" class="flex items-end gap-2 bg-slate-900/90 border border-slate-800 focus-within:border-brand-500/50 rounded-2xl p-2 transition-all shadow-lg">
+            <textarea
+              id="userInput"
+              rows="1"
+              placeholder="Message Universal AI..."
+              class="w-full bg-transparent text-slate-100 placeholder-slate-500 resize-none px-3 py-2 focus:outline-none max-h-32 text-sm leading-relaxed"
+            ></textarea>
+
+            <button
+              type="submit"
+              id="sendBtn"
+              class="p-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl disabled:opacity-40 disabled:hover:bg-brand-600 transition-colors flex-shrink-0"
+              disabled
+            >
+              <i data-lucide="send-horizontal" class="w-4 h-4"></i>
+            </button>
+          </form>
+          <p class="text-[11px] text-center text-slate-500 mt-2">
+            AI can make mistakes. Verify important info.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-6 shadow-2xl relative">
+      <div class="flex items-center justify-between mb-5">
+        <h2 class="text-lg font-semibold text-slate-100 flex items-center gap-2">
+          <i data-lucide="sliders" class="w-5 h-5 text-brand-500"></i>
+          <span>API Settings</span>
+        </h2>
+        <button id="closeSettingsBtn" class="text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">API Base URL</label>
+          <input
+            type="text"
+            id="baseUrlInput"
+            placeholder="https://api.moonshot.cn/v1"
+            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-brand-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">MoonballAI API Key</label>
+          <input
+            type="password"
+            id="apiKeyInput"
+            placeholder="sk-..."
+            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-brand-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Model Name</label>
+          <input
+            type="text"
+            id="modelNameInput"
+            placeholder="moonshot-v1-8k"
+            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-brand-500"
+          />
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end gap-3">
+        <button id="saveSettingsBtn" class="w-full py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-sm font-medium transition-colors">
+          Save Preferences
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPLICATION LOGIC SCRIPT -->
+  <script>
+    // --- STATE MANAGEMENT ---
+    const DEFAULT_CONFIG = {
+      baseUrl: 'https://api.moonshot.cn/v1',
+      apiKey: '',
+      modelName: 'moonshot-v1-8k'
+    };
+
+    let state = {
+      config: JSON.parse(localStorage.getItem('ai_chat_config')) || { ...DEFAULT_CONFIG },
+      chats: JSON.parse(localStorage.getItem('ai_chat_history')) || [],
+      activeChatId: null,
+      isGenerating: false
+    };
+
+    // --- DOM ELEMENTS ---
+    const elements = {
+      sidebar: document.getElementById('sidebar'),
+      toggleSidebarBtn: document.getElementById('toggleSidebarBtn'),
+      closeSidebarBtn: document.getElementById('closeSidebarBtn'),
+      chatHistoryList: document.getElementById('chatHistoryList'),
+      newChatBtn: document.getElementById('newChatBtn'),
+      clearChatBtn: document.getElementById('clearChatBtn'),
+      messageThread: document.getElementById('messageThread'),
+      welcomeScreen: document.getElementById('welcomeScreen'),
+      chatForm: document.getElementById('chatForm'),
+      userInput: document.getElementById('userInput'),
+      sendBtn: document.getElementById('sendBtn'),
+      settingsModal: document.getElementById('settingsModal'),
+      openSettingsBtn: document.getElementById('openSettingsBtn'),
+      closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+      saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+      baseUrlInput: document.getElementById('baseUrlInput'),
+      apiKeyInput: document.getElementById('apiKeyInput'),
+      modelNameInput: document.getElementById('modelNameInput'),
+      currentModelBadge: document.getElementById('currentModelBadge')
+    };
+
+    // --- INITIALIZATION ---
+    function init() {
+      lucide.createIcons();
+      loadSettingsToModal();
+      updateModelBadge();
+      renderChatHistory();
+      
+      if (state.chats.length > 0) {
+        selectChat(state.chats[0].id);
+      }
+
+      setupEventListeners();
+    }
+
+    // --- EVENT LISTENERS ---
+    function setupEventListeners() {
+      // Sidebar Toggle
+      elements.toggleSidebarBtn.addEventListener('click', () => {
+        elements.sidebar.classList.toggle('-translate-x-full');
+      });
+      elements.closeSidebarBtn.addEventListener('click', () => {
+        elements.sidebar.classList.add('-translate-x-full');
+      });
+
+      // Settings Modal
+      elements.openSettingsBtn.addEventListener('click', () => {
+        loadSettingsToModal();
+        elements.settingsModal.classList.remove('hidden');
+      });
+      elements.closeSettingsBtn.addEventListener('click', () => {
+        elements.settingsModal.classList.add('hidden');
+      });
+      elements.saveSettingsBtn.addEventListener('click', saveSettings);
+
+      // Chat Management
+      elements.newChatBtn.addEventListener('click', () => createNewChat());
+      elements.clearChatBtn.addEventListener('click', deleteCurrentChat);
+
+      // Textarea Auto-Resize & Input Detection
+      elements.userInput.addEventListener('input', () => {
+        elements.userInput.style.height = 'auto';
+        elements.userInput.style.height = `${Math.min(elements.userInput.scrollHeight, 128)}px`;
+        elements.sendBtn.disabled = !elements.userInput.value.trim() || state.isGenerating;
+      });
+
+      elements.userInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          if (!elements.sendBtn.disabled) {
+            elements.chatForm.dispatchEvent(new Event('submit'));
+          }
+        }
+      });
+
+      // Form Submission
+      elements.chatForm.addEventListener('submit', handleFormSubmit);
+    }
+
+    // --- SETTINGS MANAGEMENT ---
+    function loadSettingsToModal() {
+      elements.baseUrlInput.value = state.config.baseUrl;
+      elements.apiKeyInput.value = state.config.apiKey;
+      elements.modelNameInput.value = state.config.modelName;
+    }
+
+    function saveSettings() {
+      state.config = {
+        baseUrl: elements.baseUrlInput.value.trim() || DEFAULT_CONFIG.baseUrl,
+        apiKey: elements.apiKeyInput.value.trim(),
+        modelName: elements.modelNameInput.value.trim() || DEFAULT_CONFIG.modelName
+      };
+
+      localStorage.setItem('ai_chat_config', JSON.stringify(state.config));
+      updateModelBadge();
+      elements.settingsModal.classList.add('hidden');
+    }
+
+    function updateModelBadge() {
+      elements.currentModelBadge.textContent = state.config.modelName || 'moonshot-v1-8k';
+    }
+
+    // --- CHAT HISTORY & PERSISTENCE ---
+    function saveChatsToStorage() {
+      localStorage.setItem('ai_chat_history', JSON.stringify(state.chats));
+    }
+
+    function createNewChat() {
+      const newChat = {
+        id: Date.now().toString(),
+        title: 'New Chat',
+        messages: []
+      };
+      state.chats.unshift(newChat);
+      saveChatsToStorage();
+      renderChatHistory();
+      selectChat(newChat.id);
+    }
+
+    function selectChat(chatId) {
+      state.activeChatId = chatId;
+      renderChatHistory();
+      renderMessages();
+    }
+
+    function deleteCurrentChat() {
+      if (!state.activeChatId) return;
+      state.chats = state.chats.filter(c => c.id !== state.activeChatId);
+      saveChatsToStorage();
+      state.activeChatId = state.chats.length > 0 ? state.chats[0].id : null;
+      renderChatHistory();
+      renderMessages();
+    }
+
+    function renderChatHistory() {
+      elements.chatHistoryList.innerHTML = '';
+      state.chats.forEach(chat => {
+        const isActive = chat.id === state.activeChatId;
+        const btn = document.createElement('button');
+        btn.className = `flex items-center gap-2 px-3 py-2 rounded-lg text-sm w-full text-left truncate transition-colors ${
+          isActive ? 'bg-slate-800 text-slate-100 font-medium' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'
+        }`;
+        
+        btn.innerHTML = `
+          <i data-lucide="message-square" class="w-4 h-4 flex-shrink-0 ${isActive ? 'text-brand-500' : ''}"></i>
+          <span class="truncate">${chat.title}</span>
+        `;
+        
+        btn.addEventListener('click', () => selectChat(chat.id));
+        elements.chatHistoryList.appendChild(btn);
+      });
+      lucide.createIcons();
+    }
+
+    // --- MESSAGE RENDERING ---
+    function getActiveChat() {
+      return state.chats.find(c => c.id === state.activeChatId);
+    }
+
+    function renderMessages() {
+      const activeChat = getActiveChat();
+      elements.messageThread.innerHTML = '';
+
+      if (!activeChat || activeChat.messages.length === 0) {
+        elements.messageThread.appendChild(elements.welcomeScreen);
+        return;
+      }
+
+      activeChat.messages.forEach(msg => {
+        appendMessageUI(msg.role, msg.content);
+      });
+
+      scrollToBottom();
+    }
+
+    function appendMessageUI(role, content = '') {
+      const isUser = role === 'user';
+      const msgWrapper = document.createElement('div');
+      msgWrapper.className = `flex gap-4 ${isUser ? 'justify-end' : 'justify-start'}`;
+
+      const avatar = isUser
+        ? `<div class="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 text-xs font-semibold flex-shrink-0">You</div>`
+        : `<div class="w-8 h-8 rounded-full bg-brand-600/20 border border-brand-500/30 flex items-center justify-center text-brand-500 flex-shrink-0"><i data-lucide="bot" class="w-4 h-4"></i></div>`;
+
+      const bubble = document.createElement('div');
+      bubble.className = `max-w-[85%] rounded-2xl px-4 py-3 text-sm ${
+        isUser
+          ? 'bg-brand-600 text-white rounded-tr-none'
+          : 'bg-slate-900 border border-slate-800 text-slate-200 rounded-tl-none prose prose-invert'
+      }`;
+
+      if (isUser) {
+        bubble.textContent = content;
+      } else {
+        bubble.innerHTML = marked.parse(content);
+      }
+
+      if (isUser) {
+        msgWrapper.appendChild(bubble);
+        msgWrapper.appendChild(document.createRange().createContextualFragment(avatar));
+      } else {
+        msgWrapper.appendChild(document.createRange().createContextualFragment(avatar));
+        msgWrapper.appendChild(bubble);
+      }
+
+      elements.messageThread.appendChild(msgWrapper);
+      lucide.createIcons();
+      scrollToBottom();
+      return bubble;
+    }
+
+    function scrollToBottom() {
+      elements.messageThread.scrollTop = elements.messageThread.scrollHeight;
+    }
+
+    // --- API HANDLING & CHAT SUBMISSION ---
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+      const prompt = elements.userInput.value.trim();
+      if (!prompt || state.isGenerating) return;
+
+      if (!state.config.apiKey) {
+        alert('Please configure your API Key in Settings first.');
+        elements.settingsModal.classList.remove('hidden');
+        return;
+      }
+
+      // Ensure active chat exists
+      if (!state.activeChatId) {
+        createNewChat();
+      }
+
+      const activeChat = getActiveChat();
+
+      // Auto-title first prompt
+      if (activeChat.messages.length === 0) {
+        activeChat.title = prompt.length > 24 ? prompt.substring(0, 24) + '...' : prompt;
+        renderChatHistory();
+      }
+
+      // Append User Message
+      activeChat.messages.push({ role: 'user', content: prompt });
+      saveChatsToStorage();
+
+      // Reset Input
+      elements.userInput.value = '';
+      elements.userInput.style.height = 'auto';
+      elements.sendBtn.disabled = true;
+
+      renderMessages();
+
+      // Initiate Assistant Response
+      state.isGenerating = true;
+      const responseBubble = appendMessageUI('assistant', '');
+
+      try {
+        const cleanBaseUrl = state.config.baseUrl.replace(/\/+$/, '');
+        const response = await fetch(`${cleanBaseUrl}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${state.config.apiKey}`
+          },
+          body: JSON.stringify({
+            model: state.config.modelName,
+            messages: activeChat.messages.map(m => ({ role: m.role, content: m.content })),
+            stream: true
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`API Error: ${response.status} ${response.statusText}`);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let fullResponse = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const dataStr = line.replace('data: ', '').trim();
+              if (dataStr === '[DONE]') break;
+
+              try {
+                const parsed = JSON.parse(dataStr);
+                const delta = parsed.choices[0]?.delta?.content || '';
+                fullResponse += delta;
+                responseBubble.innerHTML = marked.parse(fullResponse);
+                scrollToBottom();
+              } catch (err) {
+                // Ignore SSE parsing artifacts
+              }
+            }
+          }
+        }
+
+        // Finalize state
+        activeChat.messages.push({ role: 'assistant', content: fullResponse });
+        saveChatsToStorage();
+
+      } catch (error) {
+        responseBubble.innerHTML = `<span class="text-red-400">Error: ${error.message}</span>`;
+      } finally {
+        state.isGenerating = false;
+        elements.sendBtn.disabled = !elements.userInput.value.trim();
+      }
+    }
+
+    // Run application on DOM load
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
